@@ -135,7 +135,7 @@ namespace equinox_logger_engine_impl_test {
         EXPECT_CALL(*equinox_logger_engine_impl_mock, shouldLog(level::LOG_LEVEL::info)).Times(kThreadCount).WillRepeatedly(Return(true));
         EXPECT_CALL(*equinox_logger_engine_impl_mock, logMessage(level::LOG_LEVEL::info, _))
             .Times(kThreadCount)
-            .WillRepeatedly(Invoke([&](level::LOG_LEVEL, const std::string&) {
+            .WillRepeatedly([&](level::LOG_LEVEL, const std::string&) {
                 const int nowActive = ++activeCalls;
                 int observedMax = maxActiveCalls.load();
                 while (nowActive > observedMax && !maxActiveCalls.compare_exchange_weak(observedMax, nowActive)) {
@@ -143,7 +143,7 @@ namespace equinox_logger_engine_impl_test {
 
                 std::this_thread::sleep_for(std::chrono::milliseconds(5));
                 --activeCalls;
-            }));
+            });
 
         std::vector<std::thread> workers;
         workers.reserve(kThreadCount);
