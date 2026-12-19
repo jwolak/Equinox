@@ -32,16 +32,63 @@
 
 #pragma once
 
-#include <fmt/printf.h>
-
+#include <cstddef>
+#include <exception>
 #include <iostream>
 #include <memory>
 #include <mutex>
 #include <string>
+#include <string_view>
+#include <type_traits>
+#include <utility>
+#include <variant>
+#include <vector>
 
 #include "EquinoxLoggerCommon.h"
 
 namespace equinox {
+
+    namespace detail {
+        using LogArgument = std::variant<int, unsigned int, long long, unsigned long long, bool, char, float, double, long double, const char*,
+                                         std::string_view, const void*>;
+
+        template <typename>
+        inline constexpr bool kUnsupportedLogArgument = false;
+
+        template <typename T>
+        LogArgument makeLogArgument(T&& value) {
+            using Type = std::decay_t<T>;
+            if constexpr (std::is_same_v<Type, bool> || std::is_same_v<Type, char> || std::is_floating_point_v<Type>) {
+                return LogArgument{value};
+            } else if constexpr (std::is_integral_v<Type> && !std::is_same_v<Type, wchar_t> && !std::is_same_v<Type, char16_t> &&
+                                 !std::is_same_v<Type, char32_t>) {
+                if constexpr (std::is_signed_v<Type>) {
+                    if constexpr (sizeof(Type) <= sizeof(int)) {
+                        return static_cast<int>(value);
+                    } else {
+                        return static_cast<long long>(value);
+                    }
+                } else {
+                    if constexpr (sizeof(Type) <= sizeof(unsigned int)) {
+                        return static_cast<unsigned int>(value);
+                    } else {
+                        return static_cast<unsigned long long>(value);
+                    }
+                }
+            } else if constexpr (std::is_same_v<Type, char*> || std::is_same_v<Type, const char*>) {
+                return static_cast<const char*>(value);
+            } else if constexpr (std::is_same_v<Type, std::string> || std::is_same_v<Type, std::string_view>) {
+                return std::string_view{value};
+            } else if constexpr (std::is_same_v<Type, std::nullptr_t>) {
+                return static_cast<const void*>(nullptr);
+            } else if constexpr (std::is_same_v<Type, void*> || std::is_same_v<Type, const void*> ||
+                                 std::is_same_v<Type, volatile void*> || std::is_same_v<Type, const volatile void*>) {
+                return const_cast<const void*>(value);
+            } else {
+                static_assert(kUnsupportedLogArgument<Type>, "Unsupported log argument type");
+            }
+        }
+    }  // namespace detail
 
     class IEquinoxLoggerEngineImpl;
     class EquinoxLoggerEngineImpl;
@@ -63,13 +110,8 @@ namespace equinox {
             }
 
             try {
-                std::string formattedMessage = fmt::sprintf(msgFormat, std::forward<Args>(args)...);
-                if (formattedMessage.size() > 4095U) {
-                    formattedMessage.resize(4095U);
-                }
-                logFormattedMessage(msgLevel, formattedMessage);
-            } catch (const fmt::format_error& ex) {
-                std::cout << "[EquinoxLoggerEngine] Message formatting error: " << ex.what() << std::endl;
+                const std::vector<detail::LogArgument> arguments{detail::makeLogArgument(std::forward<Args>(args))...};
+                logArguments(msgLevel, msgFormat, arguments);
             } catch (const std::exception& ex) {
                 std::cout << "[EquinoxLoggerEngine] Message formatting error: " << ex.what() << std::endl;
             }
@@ -89,6 +131,7 @@ namespace equinox {
 
        private:
         bool shouldLog(level::LOG_LEVEL msgLevel) const;
+        void logArguments(level::LOG_LEVEL msgLevel, const std::string& msgFormat, const std::vector<detail::LogArgument>& arguments);
         void logFormattedMessage(level::LOG_LEVEL msgLevel, const std::string& formattedMessage);
 
         std::unique_ptr<IEquinoxLoggerEngineImpl> mEquinoxLoggerEngineImpl_;
