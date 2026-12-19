@@ -250,3 +250,9 @@
 2026-09-03 17:14:42 +0200 | v2.2.84 | Enhance README.md with detailed build script options and usage examples
 2026-09-03 18:28:28 +0200 | v2.2.85 | Refactor EquinoxLoggerEngine to improve logging functionality and encapsulation
 2026-09-03 18:39:05 +0200 | v2.2.86 | Fix macro definition for changing log level in EquinoxLoggerMacros.h
+2026-12-19 13:08:28 +0100 | v2.2.87 | Refactor CMake configuration and enhance logging functionality
+2026-12-19 13:15:50 +0100 | v2.2.88 | Add internal string and type utility headers to Google Test
+2026-12-19 13:16:18 +0100 | v2.2.89 | Add Google Test binaries for Debug and Release configurations
+2026-12-19 13:19:13 +0100 | v2.2.90 | Update README and CMakeLists to specify local GoogleTest and GoogleMock dependencies
+2026-12-19 13:21:05 +0100 | v2.2.01 | Refactor logMessage invocation in EquinoxLoggerEngineTest to simplify lambda expression
+2026-12-19 13:25:22 +0100 | v2.2.87 | Update RELEASE_NOTES with recent changes including CMake configuration, Google Test utilities, and logging improvements
