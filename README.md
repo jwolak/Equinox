@@ -1,4 +1,4 @@
-# Equinox logging engine 2.2.86
+# Equinox logging engine 2.2.89
 
 **Logger with support logging to file, console or both. Six levels available:**
 - Trace 
@@ -83,7 +83,9 @@ For example, test coverage can be generated with:
 
 The main build artifacts are written to `build/Debug/` or `build/Release/`. When `--both` is used, they are written to `build/Debug-shared/` and `build/Debug-static/` (or the corresponding Release directories). The HTML coverage report is available at `build/Debug/coverage/html/index.html`.
 
-Building tests requires GoogleTest. Coverage additionally requires `lcov` and `genhtml`; on Debian/Ubuntu, the script can try to install them using `apt-get`.
+The logger builds the bundled fmt implementation as a position-independent static library for both shared and static builds. Consumers do not need fmt headers or a separate fmt installation. A static installation includes the fmt archive and links it automatically through the CMake package.
+
+Tests use the GoogleTest and GoogleMock headers in `ThirdParty/googletest/include` and the static x64 libraries in `ThirdParty/googletest/x64/Debug` and `ThirdParty/googletest/x64/Release`. These files must be present locally; no system GoogleTest installation is required. Coverage additionally requires `lcov` and `genhtml`; on Debian/Ubuntu, the script can try to install them using `apt-get`.
 
 [Back to table of contents](#table-of-contents)
 
@@ -121,6 +123,8 @@ $ sudo make install (Ubuntu)
 or
 # make install
 ```
+
+For an installed package, use `find_package(EquinoxLogger CONFIG REQUIRED)` and link to `EquinoxLogger`. Logging supports printf-style formats with standard arithmetic values, narrow strings (`const char*`, `std::string`, and `std::string_view`), and `void` pointers. Custom fmt formatters are not part of the public interface.
 
 [Back to table of contents](#table-of-contents)
 

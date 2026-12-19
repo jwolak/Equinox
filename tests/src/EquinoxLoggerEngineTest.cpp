@@ -1,5 +1,6 @@
 #include <chrono>
 
+#include <fmt/printf.h>
 #include <gtest/gtest.h>
 
 #include <algorithm>
@@ -72,6 +73,40 @@ namespace equinox_logger_engine_impl_test {
         equinox_logger_engine.log(level::LOG_LEVEL::info, "Test %s: %d", "value", 42);
     }
 
+    TEST_F(EquinoxLoggerEngineTest, Call_Log_With_Mixed_Argument_Types_And_Dynamic_Width) {
+        EXPECT_CALL(*equinox_logger_engine_impl_mock, shouldLog(level::LOG_LEVEL::info)).WillOnce(Return(true));
+        EXPECT_CALL(*equinox_logger_engine_impl_mock, logMessage(level::LOG_LEVEL::info, "  3.14 -123456789012 4000000000 name view A"));
+
+        const std::string name = "name";
+        const std::string_view view = "view";
+        equinox_logger_engine.log(level::LOG_LEVEL::info, "%*.*f %lld %u %s %s %c", 6, 2, 3.14159, -123456789012LL, 4000000000U, name,
+                                  view, 'A');
+    }
+
+    TEST_F(EquinoxLoggerEngineTest, Call_Log_With_Embedded_Null_In_String) {
+        const std::string value{"a\0b", 3};
+        const std::string expected{"[a\0b]", 5};
+        EXPECT_CALL(*equinox_logger_engine_impl_mock, shouldLog(level::LOG_LEVEL::info)).WillOnce(Return(true));
+        EXPECT_CALL(*equinox_logger_engine_impl_mock, logMessage(level::LOG_LEVEL::info, expected));
+
+        equinox_logger_engine.log(level::LOG_LEVEL::info, "[%s]", value);
+    }
+
+    TEST_F(EquinoxLoggerEngineTest, Call_Log_Preserves_Printf_Argument_Types) {
+        const signed char small = -12;
+        const unsigned char byte = 255;
+        const long large = -123456789L;
+        const bool flag = true;
+        const char* nullString = nullptr;
+        const void* pointer = &large;
+        const std::string format = "%d %u %ld %d %s %p";
+        const std::string expected = fmt::sprintf(format, small, byte, large, flag, nullString, pointer);
+
+        EXPECT_CALL(*equinox_logger_engine_impl_mock, shouldLog(level::LOG_LEVEL::info)).WillOnce(Return(true));
+        EXPECT_CALL(*equinox_logger_engine_impl_mock, logMessage(level::LOG_LEVEL::info, expected));
+        equinox_logger_engine.log(level::LOG_LEVEL::info, format, small, byte, large, flag, nullString, pointer);
+    }
+
     TEST_F(EquinoxLoggerEngineTest, Call_Log_With_Invalid_Format_And_Verify_LogMessage_Is_Not_Called) {
         EXPECT_CALL(*equinox_logger_engine_impl_mock, shouldLog(level::LOG_LEVEL::error)).WillOnce(Return(true));
         EXPECT_CALL(*equinox_logger_engine_impl_mock, logMessage(_, _)).Times(0);
@@ -100,7 +135,7 @@ namespace equinox_logger_engine_impl_test {
         EXPECT_CALL(*equinox_logger_engine_impl_mock, shouldLog(level::LOG_LEVEL::info)).Times(kThreadCount).WillRepeatedly(Return(true));
         EXPECT_CALL(*equinox_logger_engine_impl_mock, logMessage(level::LOG_LEVEL::info, _))
             .Times(kThreadCount)
-            .WillRepeatedly(Invoke([&](level::LOG_LEVEL, const std::string&) {
+            .WillRepeatedly([&](level::LOG_LEVEL, const std::string&) {
                 const int nowActive = ++activeCalls;
                 int observedMax = maxActiveCalls.load();
                 while (nowActive > observedMax && !maxActiveCalls.compare_exchange_weak(observedMax, nowActive)) {
@@ -108,7 +143,7 @@ namespace equinox_logger_engine_impl_test {
 
                 std::this_thread::sleep_for(std::chrono::milliseconds(5));
                 --activeCalls;
-            }));
+            });
 
         std::vector<std::thread> workers;
         workers.reserve(kThreadCount);

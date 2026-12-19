@@ -32,38 +32,12 @@ option(EQUINOX_LOGGER_EXAMPLES      "Build examples"        ON)
 option(EQUINOX_LOGGER_BUILD_SHARED  "Build shared lib"      OFF)
 option(EQUINOX_LOGGER_BUILD_STATIC  "Build static lib"      ON)
 
-if(EQUINOX_LOGGER_BUILD_SHARED)
-    set(EQUINOX_LOGGER_FMT_INCLUDE
-        ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/fmt/include
-    )
-    set(EQUINOX_LOGGER_FMT_LIB
-        ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/fmt/x64/libfmt.so
-    )
-    if(NOT EXISTS "${EQUINOX_LOGGER_FMT_LIB}")
-        message(FATAL_ERROR "Shared fmt library not found in ThirdParty/fmt/x64/libfmt.so. Build it first and copy it there.")
-    endif()
-    add_library(fmt SHARED IMPORTED GLOBAL)
-    set(EQUINOX_LOGGER_FMT_TARGET fmt)
-    message(STATUS "Using local shared fmt library from ThirdParty/fmt/x64")
-else()
-    set(EQUINOX_LOGGER_FMT_INCLUDE
-        ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/fmt/include
-    )
-    set(EQUINOX_LOGGER_FMT_LIB
-        ${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/fmt/x64/libfmt.a
-    )
-    if(NOT EXISTS "${EQUINOX_LOGGER_FMT_LIB}")
-        message(FATAL_ERROR "Static fmt library not found in ThirdParty/fmt/x64/libfmt.a")
-    endif()
-    add_library(fmt STATIC IMPORTED GLOBAL)
-    set(EQUINOX_LOGGER_FMT_TARGET fmt)
-    message(STATUS "Using local static fmt library from ThirdParty/fmt/x64")
-endif()
-
-set_target_properties(fmt PROPERTIES
-    IMPORTED_LOCATION "${EQUINOX_LOGGER_FMT_LIB}"
-    INTERFACE_INCLUDE_DIRECTORIES "${EQUINOX_LOGGER_FMT_INCLUDE}"
+add_library(EquinoxLoggerFmt STATIC src/Fmt.cpp)
+set_target_properties(EquinoxLoggerFmt PROPERTIES
+    POSITION_INDEPENDENT_CODE ON
+    OUTPUT_NAME fmt
 )
+target_include_directories(EquinoxLoggerFmt PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/ThirdParty/fmt/include")
 
 #------------------------------------------------------------------------------------------
 #                                Compiler flags
@@ -126,13 +100,13 @@ if (EQUINOX_LOGGER_BUILD_SHARED)
 		PUBLIC
 			${EQUINOX_LOGGER_INCLUDE}
 			${EQUINOX_LOGGER_API}
-			${EQUINOX_LOGGER_FMT_INCLUDE}
 		PRIVATE
 			${EQUINOX_LOGGER_INCLUDE}
 			${EQUINOX_LOGGER_API}
 	)
-	target_link_libraries(EquinoxLogger PUBLIC ${EQUINOX_LOGGER_FMT_TARGET})
+	target_link_libraries(EquinoxLogger PRIVATE EquinoxLoggerFmt)
 	target_compile_definitions(EquinoxLogger PUBLIC EQUINOX_SHARED_SHARED_LIB)
+	set(EQUINOX_LOGGER_LIBRARY_FILENAME "${CMAKE_SHARED_LIBRARY_PREFIX}EquinoxLogger${CMAKE_SHARED_LIBRARY_SUFFIX}")
 endif()
 
 if (EQUINOX_LOGGER_BUILD_STATIC)
@@ -141,13 +115,14 @@ if (EQUINOX_LOGGER_BUILD_STATIC)
 		PUBLIC
 			${EQUINOX_LOGGER_INCLUDE}
 			${EQUINOX_LOGGER_API}
-			${EQUINOX_LOGGER_FMT_INCLUDE}
 		PRIVATE
 			${EQUINOX_LOGGER_INCLUDE}
 			${EQUINOX_LOGGER_API}
 	)
-	target_link_libraries(EquinoxLogger PUBLIC ${EQUINOX_LOGGER_FMT_TARGET})
+	target_link_libraries(EquinoxLogger PRIVATE EquinoxLoggerFmt)
+	set(EQUINOX_LOGGER_LIBRARY_FILENAME "${CMAKE_STATIC_LIBRARY_PREFIX}EquinoxLogger${CMAKE_STATIC_LIBRARY_SUFFIX}")
 endif()
+target_compile_features(EquinoxLogger PUBLIC cxx_std_17)
 
 #------------------------------------------------------------------------------------------
 #                                Project tests
@@ -170,9 +145,14 @@ install(FILES ${EQUINOX_LOGGER_API}/EquinoxLogger.h
               ${EQUINOX_LOGGER_API}/EquinoxLogger.hpp
               ${EQUINOX_LOGGER_API}/EquinoxLoggerCommon.h
               ${EQUINOX_LOGGER_API}/EquinoxLoggerEngine.h
+              ${EQUINOX_LOGGER_API}/EquinoxLoggerMacros.h
         DESTINATION include)
 
 install(TARGETS EquinoxLogger DESTINATION lib)
-install(FILES EquinoxLoggerConfig.cmake DESTINATION lib/cmake/EquinoxLogger)
+if(EQUINOX_LOGGER_BUILD_STATIC)
+	install(TARGETS EquinoxLoggerFmt ARCHIVE DESTINATION lib/EquinoxLogger)
+endif()
+configure_file(EquinoxLoggerConfig.cmake "${CMAKE_CURRENT_BINARY_DIR}/EquinoxLoggerConfig.cmake" @ONLY)
+install(FILES "${CMAKE_CURRENT_BINARY_DIR}/EquinoxLoggerConfig.cmake" DESTINATION lib/cmake/EquinoxLogger)
 
 

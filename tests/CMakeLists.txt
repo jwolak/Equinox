@@ -13,7 +13,34 @@ message(STATUS "CMAKE_SOURCE_DIR:	" ${CMAKE_SOURCE_DIR})
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-find_package(GTest REQUIRED)
+set(EQUINOX_GOOGLETEST_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../ThirdParty/googletest")
+if(NOT EXISTS "${EQUINOX_GOOGLETEST_DIR}/include/gtest/gtest.h" OR
+   NOT EXISTS "${EQUINOX_GOOGLETEST_DIR}/include/gmock/gmock.h")
+    message(FATAL_ERROR "GoogleTest and GoogleMock headers not found in ${EQUINOX_GOOGLETEST_DIR}/include")
+endif()
+
+find_package(Threads REQUIRED)
+
+foreach(library IN ITEMS gtest gmock gtest_main)
+    foreach(configuration IN ITEMS Debug Release)
+        if(NOT EXISTS "${EQUINOX_GOOGLETEST_DIR}/x64/${configuration}/lib${library}.a")
+            message(FATAL_ERROR "Missing ${EQUINOX_GOOGLETEST_DIR}/x64/${configuration}/lib${library}.a")
+        endif()
+    endforeach()
+
+    add_library(EquinoxTest_${library} STATIC IMPORTED)
+    set_target_properties(EquinoxTest_${library} PROPERTIES
+        IMPORTED_CONFIGURATIONS "DEBUG;RELEASE"
+        IMPORTED_LOCATION_DEBUG "${EQUINOX_GOOGLETEST_DIR}/x64/Debug/lib${library}.a"
+        IMPORTED_LOCATION_RELEASE "${EQUINOX_GOOGLETEST_DIR}/x64/Release/lib${library}.a"
+        MAP_IMPORTED_CONFIG_RELWITHDEBINFO Release
+        MAP_IMPORTED_CONFIG_MINSIZEREL Release
+        INTERFACE_INCLUDE_DIRECTORIES "${EQUINOX_GOOGLETEST_DIR}/include"
+    )
+endforeach()
+set_property(TARGET EquinoxTest_gtest PROPERTY INTERFACE_LINK_LIBRARIES Threads::Threads)
+set_property(TARGET EquinoxTest_gmock PROPERTY INTERFACE_LINK_LIBRARIES EquinoxTest_gtest)
+set_property(TARGET EquinoxTest_gtest_main PROPERTY INTERFACE_LINK_LIBRARIES EquinoxTest_gtest)
 
 set(EQUINOX_LOGGER_INCLUDE_DIR ${PROJECT_SOURCE_DIR}/../include)
 set(EQUINOX_LOGGER_API_HEADER_INCLUDE_DIR ${PROJECT_SOURCE_DIR}/../api)
@@ -53,9 +80,7 @@ add_executable(${PROJECT_NAME} ${EQUINOX_LOGGER_SRC} ${EQUINOX_LOGGER_TESTS_SRC}
 
 # Link to the EquinoxLogger target (automatically handles shared/static and Debug/Release)
 add_dependencies(${PROJECT_NAME} EquinoxLogger)
-target_link_libraries(${PROJECT_NAME} EquinoxLogger)
-target_link_libraries(${PROJECT_NAME} ${EQUINOX_LOGGER_FMT_TARGET})
+target_link_libraries(${PROJECT_NAME} EquinoxLogger EquinoxLoggerFmt)
 
 # Link GTest libraries
-target_link_libraries(${PROJECT_NAME} gmock gtest gtest_main pthread)
-target_link_libraries(${PROJECT_NAME} ${GTEST_LIBRARIES} gtest_main)
+target_link_libraries(${PROJECT_NAME} EquinoxTest_gmock EquinoxTest_gtest_main)

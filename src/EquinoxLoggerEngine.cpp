@@ -33,6 +33,11 @@
 #include "EquinoxLoggerEngine.h"
 #include "EquinoxLoggerEngineImpl.h"
 
+#include <fmt/args.h>
+#include <fmt/printf.h>
+
+#include <functional>
+
 equinox::EquinoxLoggerEngine::EquinoxLoggerEngine() : mEquinoxLoggerEngineImpl_{std::make_unique<EquinoxLoggerEngineImpl>()} {}
 
 equinox::EquinoxLoggerEngine::EquinoxLoggerEngine(std::unique_ptr<IEquinoxLoggerEngineImpl> mEquinoxLoggerEngineImpl)
@@ -47,6 +52,29 @@ equinox::EquinoxLoggerEngine& equinox::EquinoxLoggerEngine::getInstance() {
 
 bool equinox::EquinoxLoggerEngine::shouldLog(level::LOG_LEVEL msgLevel) const {
     return mEquinoxLoggerEngineImpl_->shouldLog(msgLevel);
+}
+
+void equinox::EquinoxLoggerEngine::logArguments(level::LOG_LEVEL msgLevel, const std::string& msgFormat,
+                                                const std::vector<detail::LogArgument>& arguments) {
+    fmt::dynamic_format_arg_store<fmt::printf_context> store;
+    for (const auto& argument : arguments) {
+        std::visit(
+            [&store](const auto& value) {
+                using Type = std::decay_t<decltype(value)>;
+                if constexpr (std::is_same_v<Type, const char*>) {
+                    store.push_back(std::cref(value));
+                } else {
+                    store.push_back(value);
+                }
+            },
+            argument);
+    }
+
+    std::string message = fmt::vsprintf<char>(msgFormat, store);
+    if (message.size() > 4095U) {
+        message.resize(4095U);
+    }
+    logFormattedMessage(msgLevel, message);
 }
 
 void equinox::EquinoxLoggerEngine::logFormattedMessage(level::LOG_LEVEL msgLevel, const std::string& formattedMessage) {
