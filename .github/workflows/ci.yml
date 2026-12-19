@@ -54,6 +54,7 @@ jobs:
           "$TEST_BIN" --gtest_color=yes
 
       - name: Run performance benchmark
+        id: benchmark
         run: |
           git fetch origin main --depth=1 || true
           TEST_BIN="$(find build-ci/Debug -type f -name 'EquinoxLoggerTests.x86' | head -n 1)"
@@ -67,7 +68,7 @@ jobs:
             --build-label "Debug"
 
       - name: Upload performance charts
-        if: always()
+        if: ${{ always() && (steps.benchmark.outcome == 'success' || steps.benchmark.outcome == 'failure') }}
         uses: actions/upload-artifact@v4
         with:
           name: performance-chart-debug
@@ -116,6 +117,7 @@ jobs:
           "$TEST_BIN" --gtest_color=yes
 
       - name: Run performance benchmark
+        id: benchmark
         env:
           THRESHOLD_PERCENT: 10
         run: |
@@ -132,7 +134,7 @@ jobs:
             --build-label "Release"
 
       - name: Upload performance charts
-        if: always()
+        if: ${{ always() && (steps.benchmark.outcome == 'success' || steps.benchmark.outcome == 'failure') }}
         uses: actions/upload-artifact@v4
         with:
           name: performance-chart-release

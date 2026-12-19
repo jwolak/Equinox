@@ -252,3 +252,4 @@
 2026-09-03 18:39:05 +0200 | v2.2.86 | Fix macro definition for changing log level in EquinoxLoggerMacros.h
 2026-12-19 13:25:22 +0100 | v2.2.87 | Refactor CMake configuration and enhance logging functionality
 2026-12-19 13:26:49 +0100 | v2.2.88 | Refactor RELEASE_NOTES to consolidate recent changes and enhance clarity
+2026-12-19 13:32:22 +0100 | v2.2.89 | Enhance CI workflow to conditionally upload performance charts based on benchmark results; include algorithm header in AsyncLogQueueTest
