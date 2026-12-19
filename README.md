@@ -85,7 +85,7 @@ The main build artifacts are written to `build/Debug/` or `build/Release/`. When
 
 The logger builds the bundled fmt implementation as a position-independent static library for both shared and static builds. Consumers do not need fmt headers or a separate fmt installation. A static installation includes the fmt archive and links it automatically through the CMake package.
 
-Building tests requires GoogleTest. Coverage additionally requires `lcov` and `genhtml`; on Debian/Ubuntu, the script can try to install them using `apt-get`.
+Tests use the GoogleTest and GoogleMock headers in `ThirdParty/googletest/include` and the static x64 libraries in `ThirdParty/googletest/x64/Debug` and `ThirdParty/googletest/x64/Release`. These files must be present locally; no system GoogleTest installation is required. Coverage additionally requires `lcov` and `genhtml`; on Debian/Ubuntu, the script can try to install them using `apt-get`.
 
 [Back to table of contents](#table-of-contents)
 
